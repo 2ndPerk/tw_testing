@@ -2,12 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import { db, auth, subscribeToAuthState, signInWithGoogle, logout } from "@/lib/firebase";
-import { collection, addDoc, getDocs, DocumentData, getDoc, doc, collectionGroup, query, where } from "firebase/firestore";
+import { collection, addDoc, getDocs, DocumentData, getDoc, doc, collectionGroup, query, where, updateDoc } from "firebase/firestore";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, User, onAuthStateChanged, getAuth } from "firebase/auth";
 
 interface TestDoc {
     data: DocumentData;
     id: string;
+    path: string;
 }
 
 
@@ -100,7 +101,7 @@ export default function Home() {
 
                 const documents: TestDoc[] = [];
                 querySnapshot.forEach((doc) => {
-                    documents.push({id: doc.id, data: doc.data()});
+                    documents.push({id: doc.id, data: doc.data(), path: doc.ref.path});
                 });
                 setDocs(documents);
                 setError(null);
@@ -132,6 +133,24 @@ export default function Home() {
             }
         } catch (e) {
             console.error("Error adding document: ", e);
+        }
+    };
+
+    const editMessageText = async (docPath: string) => {
+        const newText = prompt("Enter new message text:");
+        if (!newText) return; // Exit if cancelled or empty
+
+        try {
+            const docRef = doc(db, docPath); // Reference using the stored path
+            await updateDoc(docRef, {
+                message: newText,
+                timestamp: new Date() // Optional: update the timestamp
+            });
+            alert("Message updated successfully!");
+            await fetchDocs(); // Reload UI data
+        } catch (err) {
+            console.error("Error updating document: ", err);
+            alert("Failed to update message. Check your security rules!");
         }
     };
 
@@ -208,9 +227,15 @@ export default function Home() {
                         {docs.map((doc) => (
                             <li key={doc.id} style={{ marginBottom: "1rem" }}>
                                 <strong>Document ID:</strong> {doc.id}
+                                <button
+                                    onClick={() => editMessageText(doc.path)}
+                                    style={{ marginLeft: "10px", padding: "4px 8px", cursor: "pointer" }}
+                                >
+                                    Edit Message
+                                </button>
                                 <pre style={{ background: "#f4f4f4", padding: "10px", borderRadius: "4px", overflowX: "auto" }}>
-                                    {JSON.stringify(doc.data, null, 3)}
-                                </pre>
+                {JSON.stringify(doc.data, null, 3)}
+            </pre>
                             </li>
                         ))}
                     </ul>
